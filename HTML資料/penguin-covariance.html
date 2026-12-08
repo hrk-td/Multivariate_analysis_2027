@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ペンギンで学ぶ 共分散と相関</title>
+<style>
+  :root {
+    --paper: #f6f4ef;
+    --surface: #fcfbf8;
+    --ink: #172e30;
+    --muted: #4d6260;
+    --teal: #174d49;
+    --border: #a6b6a5;
+    --sage: #e2e9de;
+    --line: #cbd4c7;
+    --adelie: #b95518;
+    --chinstrap: #764c85;
+    --gentoo: #19755e;
+    --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+    --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.65 var(--sans); }
+  main { width: min(100% - 72px, 1290px); margin: 0 auto; padding: 30px 0 38px; }
+  header { padding-bottom: 18px; border-bottom: 2px solid var(--teal); }
+  h1, h2, h3 { margin: 0; font-family: var(--serif); line-height: 1.25; }
+  h1 { font-size: clamp(2rem, 4.1vw, 3.65rem); letter-spacing: -.035em; }
+  h1 span { display: inline-block; }
+  h2 { font-size: clamp(1.45rem, 2.65vw, 2.15rem); }
+  h3 { color: var(--teal); font-size: 1.4rem; }
+  p { margin: 0; }
+  header p { margin-top: 8px; font-family: var(--serif); font-size: clamp(1rem, 2vw, 1.45rem); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; font-size: .91rem; }
+  .explorer { padding-top: 18px; }
+  .intro { padding-top: 18px; }
+  .section-lead { margin: 7px 0 12px; }
+  .demo-controls { margin-bottom: 10px; row-gap: 5px; }
+  .demo-controls .segments input:checked + span { background: var(--teal); }
+  .demo-controls .segments span { padding: 4px 12px; }
+  .demo-grid, .matrix-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+  .lesson-chart { height: 296px; }
+  .lesson-panel { background: var(--surface); padding: 12px 15px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+  .lesson-panel > p + p { margin-top: 5px; }
+  .lesson-note { color: var(--muted); font-size: .89rem; margin-top: 8px; }
+  .sign-table, .matrix { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .sign-table { margin-top: 8px; }
+  .sign-table th, .sign-table td { padding: 5px; border-bottom: 1px solid var(--line); text-align: right; }
+  .sign-table thead th { font-size: .86rem; font-weight: 600; }
+  .sign-table th:first-child { text-align: left; }
+  .sign-table tbody tr:has([aria-pressed="true"]) { background: var(--sage); }
+  .sign-table button { border: 1px solid var(--border); border-radius: 5px; background: var(--surface); cursor: pointer; min-width: 35px; min-height: 33px; }
+  .sign-table button[aria-pressed="true"] { color: white; background: var(--teal); }
+  .demo-sum { margin-top: 9px; color: var(--teal); font-weight: 700; }
+  .positive { color: #174d49; }
+  .negative { color: #983d2a; }
+  .matrix-section { margin-top: 20px; }
+  .matrix-meta { font-size: .91rem; color: var(--muted); margin-bottom: 9px; }
+  .matrix-scroll { overflow-x: auto; }
+  .matrix { table-layout: fixed; min-width: 475px; }
+  .matrix-scroll-hint { display: none; }
+  .matrix th, .matrix td { text-align: center; padding: 3px; }
+  .matrix th { font-size: .91rem; overflow-wrap: anywhere; }
+  .matrix button { display: block; min-height: 44px; width: 100%; padding: 3px 1px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .matrix button[data-diagonal="true"] { background: var(--sage); }
+  .matrix button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: white; font-weight: 700; }
+  .matrix-value { font-size: 1.16rem; color: var(--teal); }
+  .matrix-chart { height: 240px; margin-top: 5px; }
+  .toolbar {
+    display: grid; grid-template-columns: auto minmax(220px, 1fr) auto;
+    align-items: center; gap: 20px;
+    margin: 14px 0; padding: 10px 18px; border: 1px solid var(--border); border-radius: 8px;
+  }
+  .control { display: flex; align-items: center; gap: 14px; font-weight: 650; }
+  .control + .control { padding-left: 20px; border-left: 1px solid var(--line); }
+  button, select { font: inherit; color: inherit; }
+  select, .segments { min-height: 40px; border: 1px solid #69877f; border-radius: 6px; background: var(--surface); }
+  select { width: min(265px, 100%); min-width: 0; padding: 4px 8px; cursor: pointer; }
+  .segments { display: flex; }
+  .segments label { position: relative; display: block; cursor: pointer; }
+  .segments input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .segments span { display: grid; min-width: 56px; min-height: 38px; place-items: center; }
+  .segments label:first-child span { border-radius: 5px 0 0 5px; }
+  .segments label:last-child span { border-radius: 0 5px 5px 0; }
+  .segments input:checked + span { background: var(--teal); color: white; }
+  .check { white-space: nowrap; gap: 8px; cursor: pointer; }
+  .check input { margin: 0; width: 19px; height: 19px; accent-color: var(--teal); cursor: pointer; }
+  :focus-visible, .segments input:focus-visible + span { outline: 3px solid #bd731b; outline-offset: 3px; }
+  figure { margin: 0; min-width: 0; }
+  .display { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(270px, 1fr); gap: 14px; }
+  .chart, .results { min-width: 0; border: 1px solid var(--border); border-radius: 9px; }
+  .chart { overflow: hidden; background: var(--surface); }
+  canvas { display: block; width: 100%; height: clamp(255px, 24.5vw, 355px); }
+  canvas:focus-visible { outline-offset: -4px; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px 26px; margin: 0; padding: 3px 12px 11px; list-style: none; font-size: .93rem; }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .legend li[hidden] { display: none; }
+  .mark { display: inline-block; width: 11px; height: 11px; }
+  .circle { border-radius: 100%; background: var(--adelie); }
+  .square { background: var(--chinstrap); }
+  .triangle { background: var(--gentoo); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .results { margin: 0; display: grid; grid-template-rows: repeat(3, 1fr); padding: 10px 18px; background: var(--sage); }
+  .result { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 1.42fr); align-items: center; }
+  .result + .result { border-top: 1px solid var(--border); }
+  dt { color: var(--teal); font: 700 clamp(1rem, 1.7vw, 1.4rem)/1.3 var(--serif); }
+  dd { margin: 0; padding-left: 17px; border-left: 1px solid #6e8e79; }
+  .result output { display: block; font: 700 clamp(1.85rem, 3.45vw, 3.35rem)/1.05 Georgia, var(--serif); font-variant-numeric: tabular-nums; }
+  .result small { display: block; margin-top: 4px; color: var(--muted); }
+  .point-hint { margin: 7px 0 0; color: var(--muted); font-size: .91rem; }
+  .point-detail {
+    margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--teal);
+    background: var(--sage); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  .mechanism { margin-top: 17px; padding-top: 15px; border-top: 2px solid var(--teal); }
+  .formulas { display: grid; grid-template-columns: 1fr 1fr; gap: 23px; margin: 12px 0 18px; }
+  .formula { min-width: 0; }
+  .formula + .formula { border-left: 1px solid var(--border); padding-left: 23px; }
+  .formula p { font-size: .96rem; }
+  .equation { display: block math; margin: 10px 0; min-height: 46px; font-size: clamp(1.05rem, 2vw, 1.4rem); }
+  footer { margin-top: 15px; font-size: .86rem; color: var(--muted); }
+  footer p + p { margin-top: 4px; }
+  a { color: var(--teal); text-underline-offset: .18em; }
+  @media (max-width: 980px) {
+    .matrix-grid { grid-template-columns: 1fr; gap: 10px; }
+  }
+  @media (max-width: 920px) {
+    main { width: calc(100% - 44px); }
+    .toolbar { gap: 14px; padding: 9px 12px; }
+    .control { gap: 9px; }
+    .control + .control { padding-left: 13px; }
+    .display { grid-template-columns: minmax(0, 1fr) minmax(225px, .55fr); }
+    .result { grid-template-columns: 1fr 1.2fr; }
+    .results { padding-inline: 11px; }
+    dd { padding-left: 10px; }
+  }
+  @media (max-width: 700px) {
+    main { width: calc(100% - 28px); padding-top: 24px; }
+    .toolbar { grid-template-columns: 1fr 1fr; column-gap: 9px; }
+    .control { align-items: flex-start; gap: 5px; flex-direction: column; font-size: .92rem; }
+    .control + .control { border-left: 0; padding-left: 0; }
+    .check { flex-direction: row; align-items: center; grid-column: 1 / -1; gap: 8px; }
+    select { width: 100%; }
+    .display { grid-template-columns: 1fr; gap: 10px; }
+    canvas { height: 270px; }
+    .results { display: grid; grid-template-columns: 1fr 1.24fr 1fr; grid-template-rows: 1fr; padding: 11px 0; }
+    .result { display: block; padding: 0 8px; text-align: center; }
+    .result + .result { border-top: 0; border-left: 1px solid var(--border); }
+    dt { font-size: .87rem; }
+    dd { padding: 4px 0 0; border: 0; }
+    .result output { font-size: clamp(1.35rem, 5.4vw, 2rem); }
+    .formulas { grid-template-columns: 1fr; gap: 14px; }
+    .formula + .formula { border-left: 0; border-top: 1px solid var(--border); padding: 13px 0 0; }
+    .demo-grid { grid-template-columns: 1fr; gap: 10px; }
+    .lesson-chart { height: 236px; }
+    .matrix-chart { height: 210px; }
+    .lesson-panel { padding: 10px; }
+    .matrix th, .matrix button { font-size: .82rem; }
+    .demo-controls .segments span { padding-inline: 9px; }
+  }
+  @media (max-width: 540px) {
+    .matrix-scroll-hint { display: block; }
+    .matrix th:first-child { position: sticky; left: 0; background: var(--surface); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>ペンギンで学ぶ <span>共分散と相関</span></h1>
+    <p>平均との差の積を図で確かめ、ペンギンの５つの変数から共分散行列を作ります。</p>
+    <nav aria-label="教材内の移動">
+      <a href="#intuition-title">平均との差の積</a>
+      <a href="#explore-title">ペンギンの実データ</a>
+      <a href="#matrix-title">共分散行列</a>
+    </nav>
+  </header>
+
+  <section class="intro" aria-labelledby="intuition-title">
+    <h2 id="intuition-title">平均との差を長方形で見る</h2>
+    <p class="section-lead">２本の平均線の交点を出発点に、選んだ点まで長方形を描きます。横と縦の長さを軸の目盛りで測って掛け、偏差の向きで符号をつけます。</p>
+    <div class="control demo-controls">
+      <span id="pattern-label">４点の並び方</span>
+      <div class="segments" role="radiogroup" aria-labelledby="pattern-label">
+        <label><input type="radio" name="pattern" value="positive" aria-label="右上がり" checked><span>右上がり</span></label>
+        <label><input type="radio" name="pattern" value="negative" aria-label="右下がり"><span>右下がり</span></label>
+        <label><input type="radio" name="pattern" value="cancel" aria-label="打ち消し"><span>打ち消し</span></label>
+      </div>
+    </div>
+    <div class="demo-grid">
+      <figure class="chart">
+        <canvas class="lesson-chart" id="demo-chart" aria-label="説明用の４点と平均線の交点を結ぶ長方形" aria-describedby="demo-note"></canvas>
+      </figure>
+      <div class="lesson-panel">
+        <p id="demo-note">右上・左下は積が<strong class="positive">正</strong>、左上・右下は積が<strong class="negative">負</strong>です。A〜Dを選んで面積を比べてみましょう。</p>
+        <table class="sign-table" aria-label="説明用４点の偏差とその積">
+          <thead><tr><th scope="col">点</th><th scope="col">横の偏差</th><th scope="col">縦の偏差</th><th scope="col">偏差の積</th></tr></thead>
+          <tbody id="demo-values"></tbody>
+        </table>
+        <p class="demo-sum" id="demo-sum" aria-live="polite"></p>
+        <p class="lesson-note">ここでは積の合計を <var>n</var> − 1 で割り、標本共分散を求めます。正と負は合計の中で打ち消し合います。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="explorer mechanism" aria-labelledby="explore-title">
+    <h2 id="explore-title">散布図を調べる</h2>
+    <div class="toolbar">
+      <div class="control">
+        <span id="unit-label">体重の単位</span>
+        <div class="segments" role="radiogroup" aria-labelledby="unit-label">
+          <label><input type="radio" name="unit" value="g" aria-label="グラム" checked><span>g</span></label>
+          <label><input type="radio" name="unit" value="kg" aria-label="キログラム"><span>kg</span></label>
+        </div>
+      </div>
+      <div class="control">
+        <label for="species">表示する種</label>
+        <select id="species">
+          <option value="all">すべての種</option>
+          <option value="0">アデリー</option>
+          <option value="1">ヒゲ</option>
+          <option value="2">ジェンツー</option>
+        </select>
+      </div>
+      <label class="control check"><input id="means" type="checkbox" checked>平均線を表示</label>
+    </div>
+
+    <figure>
+      <div class="display">
+        <div class="chart">
+          <canvas id="scatter" tabindex="0" aria-label="翼の長さと体重の散布図" aria-describedby="point-hint">
+            翼の長さと体重の散布図です。選択中の種の個体数、共分散、相関係数は隣の欄で確認できます。
+          </canvas>
+          <ul class="legend" id="legend" aria-label="凡例">
+            <li><span class="mark circle" aria-hidden="true"></span>アデリー</li>
+            <li><span class="mark square" aria-hidden="true"></span>ヒゲ</li>
+            <li><span class="mark triangle" aria-hidden="true"></span>ジェンツー</li>
+          </ul>
+        </div>
+        <dl class="results" aria-label="表示中のデータの統計量" aria-live="polite">
+          <div class="result"><dt>個体数</dt><dd><output id="count">–</output><small>羽</small></dd></div>
+          <div class="result"><dt>標本共分散</dt><dd><output id="cov">–</output><small id="cov-unit">mm·g</small></dd></div>
+          <div class="result"><dt>相関係数</dt><dd><output id="corr">–</output></dd></div>
+        </dl>
+      </div>
+      <figcaption class="point-hint" id="point-hint">点をクリックするか、グラフに移動して矢印キーを押すと、平均との差の積を確かめられます。</figcaption>
+      <div id="point-detail" class="point-detail" role="status" hidden>
+        <p id="point-values"></p><p id="point-product"></p>
+      </div>
+    </figure>
+    <noscript><p>操作するにはブラウザでJavaScriptを有効にしてください。</p></noscript>
+  </section>
+
+  <section class="mechanism" aria-labelledby="mechanism-title">
+    <h2 id="mechanism-title">計算のしくみ</h2>
+    <div class="formulas">
+      <div class="formula">
+        <h3>共分散</h3>
+        <math class="equation" display="block" aria-label="標本共分散は、偏差の積の総和を n マイナス 1 で割った値">
+          <msub><mi>s</mi><mi>xy</mi></msub><mo>=</mo>
+          <mfrac><mn>1</mn><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac>
+          <munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>
+          <mo>(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mover><mi>x</mi><mo>¯</mo></mover><mo>)</mo>
+          <mo>(</mo><msub><mi>y</mi><mi>i</mi></msub><mo>−</mo><mover><mi>y</mi><mo>¯</mo></mover><mo>)</mo>
+        </math>
+        <p>同じ向きの偏差の積は正、逆向きなら負です。積を全個体で足し、<var>n</var> − 1 で割ります。</p>
+      </div>
+      <div class="formula">
+        <h3>相関係数</h3>
+        <math class="equation" display="block" aria-label="相関係数は、標本共分散を二つの標本標準偏差の積で割った値">
+          <mi>r</mi><mo>=</mo><mfrac><msub><mi>s</mi><mi>xy</mi></msub><mrow><msub><mi>s</mi><mi>x</mi></msub><msub><mi>s</mi><mi>y</mi></msub></mrow></mfrac>
+          <mspace width="1.5em"></mspace><mo>−</mo><mn>1</mn><mo>≤</mo><mi>r</mi><mo>≤</mo><mn>1</mn>
+        </math>
+        <p>共分散を標本標準偏差 <var>s</var><sub>x</sub> と <var>s</var><sub>y</sub> の積で割ります。直線的な関係の向きと強さを表す、単位のない値です。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mechanism matrix-section" aria-labelledby="matrix-title">
+    <h2 id="matrix-title">５変数の共分散行列</h2>
+    <p class="section-lead">翼長・体重・くちばし長・くちばし深さ・くちばし深さ比の組み合わせごとに共分散を計算します。深さ比（%）は、くちばし深さをくちばし長で割り、100倍した値です。</p>
+    <div class="control demo-controls">
+      <span id="matrix-unit-label">体重の単位</span>
+      <div class="segments" role="radiogroup" aria-labelledby="matrix-unit-label">
+        <label><input type="radio" name="matrix-unit" value="g" aria-label="グラム" checked><span>g</span></label>
+        <label><input type="radio" name="matrix-unit" value="kg" aria-label="キログラム"><span>kg</span></label>
+      </div>
+    </div>
+    <div class="matrix-grid">
+      <div class="lesson-panel">
+        <p id="matrix-meta" class="matrix-meta"></p>
+        <p class="lesson-note matrix-scroll-hint">表は左右にスクロールできます。</p>
+        <div class="matrix-scroll" tabindex="0" role="region" aria-label="共分散行列の表">
+          <table class="matrix" aria-label="ペンギンの５変数の標本共分散行列">
+            <thead id="matrix-head"></thead>
+            <tbody id="matrix-body"></tbody>
+          </table>
+        </div>
+        <p class="lesson-note">セルを選んで、対応する変数の図を見てみましょう。<strong>対角</strong>は同じ変数を２回使うので分散です。<strong>対角以外</strong>は２変数の共分散です。掛ける順番を入れ替えても値は同じなので、行列は対称になります。</p>
+      </div>
+      <div class="lesson-panel">
+        <div aria-live="polite">
+          <h3 id="matrix-pair"></h3>
+          <p class="matrix-value"><output id="matrix-value"></output></p>
+        </div>
+        <canvas class="matrix-chart" id="matrix-chart" aria-describedby="matrix-pair"></canvas>
+        <p id="matrix-caption" class="lesson-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>出典　Horst, Hill &amp; Gorman（2020）<a href="https://allisonhorst.github.io/palmerpenguins/">Palmer Penguins</a>（CC0）・<a href="https://doi.org/10.1371/journal.pone.0090081">原論文 Gorman et al.（2014）</a></p>
+    <p>公開CSVの344羽のうち、翼長・体重・くちばし長・くちばし深さがそろう342羽を使用。翼長はフリッパー長です。</p>
+  </footer>
+</main>
+<script type="application/json" id="penguin-data">
+[
+[1,0,181,3750,39.1,18.7],[2,0,186,3800,39.5,17.4],[3,0,195,3250,40.3,18],[5,0,193,3450,36.7,19.3],[6,0,190,3650,39.3,20.6],[7,0,181,3625,38.9,17.8],[8,0,195,4675,39.2,19.6],[9,0,193,3475,34.1,18.1],[10,0,190,4250,42,20.2],[11,0,186,3300,37.8,17.1],
+[12,0,180,3700,37.8,17.3],[13,0,182,3200,41.1,17.6],[14,0,191,3800,38.6,21.2],[15,0,198,4400,34.6,21.1],[16,0,185,3700,36.6,17.8],[17,0,195,3450,38.7,19],[18,0,197,4500,42.5,20.7],[19,0,184,3325,34.4,18.4],[20,0,194,4200,46,21.5],[21,0,174,3400,37.8,18.3],
+[22,0,180,3600,37.7,18.7],[23,0,189,3800,35.9,19.2],[24,0,185,3950,38.2,18.1],[25,0,180,3800,38.8,17.2],[26,0,187,3800,35.3,18.9],[27,0,183,3550,40.6,18.6],[28,0,187,3200,40.5,17.9],[29,0,172,3150,37.9,18.6],[30,0,180,3950,40.5,18.9],[31,0,178,3250,39.5,16.7],
+[32,0,178,3900,37.2,18.1],[33,0,188,3300,39.5,17.8],[34,0,184,3900,40.9,18.9],[35,0,195,3325,36.4,17],[36,0,196,4150,39.2,21.1],[37,0,190,3950,38.8,20],[38,0,180,3550,42.2,18.5],[39,0,181,3300,37.6,19.3],[40,0,184,4650,39.8,19.1],[41,0,182,3150,36.5,18],
+[42,0,195,3900,40.8,18.4],[43,0,186,3100,36,18.5],[44,0,196,4400,44.1,19.7],[45,0,185,3000,37,16.9],[46,0,190,4600,39.6,18.8],[47,0,182,3425,41.1,19],[48,0,179,2975,37.5,18.9],[49,0,190,3450,36,17.9],[50,0,191,4150,42.3,21.2],[51,0,186,3500,39.6,17.7],
+[52,0,188,4300,40.1,18.9],[53,0,190,3450,35,17.9],[54,0,200,4050,42,19.5],[55,0,187,2900,34.5,18.1],[56,0,191,3700,41.4,18.6],[57,0,186,3550,39,17.5],[58,0,193,3800,40.6,18.8],[59,0,181,2850,36.5,16.6],[60,0,194,3750,37.6,19.1],[61,0,185,3150,35.7,16.9],
+[62,0,195,4400,41.3,21.1],[63,0,185,3600,37.6,17],[64,0,192,4050,41.1,18.2],[65,0,184,2850,36.4,17.1],[66,0,192,3950,41.6,18],[67,0,195,3350,35.5,16.2],[68,0,188,4100,41.1,19.1],[69,0,190,3050,35.9,16.6],[70,0,198,4450,41.8,19.4],[71,0,190,3600,33.5,19],
+[72,0,190,3900,39.7,18.4],[73,0,196,3550,39.6,17.2],[74,0,197,4150,45.8,18.9],[75,0,190,3700,35.5,17.5],[76,0,195,4250,42.8,18.5],[77,0,191,3700,40.9,16.8],[78,0,184,3900,37.2,19.4],[79,0,187,3550,36.2,16.1],[80,0,195,4000,42.1,19.1],[81,0,189,3200,34.6,17.2],
+[82,0,196,4700,42.9,17.6],[83,0,187,3800,36.7,18.8],[84,0,193,4200,35.1,19.4],[85,0,191,3350,37.3,17.8],[86,0,194,3550,41.3,20.3],[87,0,190,3800,36.3,19.5],[88,0,189,3500,36.9,18.6],[89,0,189,3950,38.3,19.2],[90,0,190,3600,38.9,18.8],[91,0,202,3550,35.7,18],
+[92,0,205,4300,41.1,18.1],[93,0,185,3400,34,17.1],[94,0,186,4450,39.6,18.1],[95,0,187,3300,36.2,17.3],[96,0,208,4300,40.8,18.9],[97,0,190,3700,38.1,18.6],[98,0,196,4350,40.3,18.5],[99,0,178,2900,33.1,16.1],[100,0,192,4100,43.2,18.5],[101,0,192,3725,35,17.9],
+[102,0,203,4725,41,20],[103,0,183,3075,37.7,16],[104,0,190,4250,37.8,20],[105,0,193,2925,37.9,18.6],[106,0,184,3550,39.7,18.9],[107,0,199,3750,38.6,17.2],[108,0,190,3900,38.2,20],[109,0,181,3175,38.1,17],[110,0,197,4775,43.2,19],[111,0,198,3825,38.1,16.5],
+[112,0,191,4600,45.6,20.3],[113,0,193,3200,39.7,17.7],[114,0,197,4275,42.2,19.5],[115,0,191,3900,39.6,20.7],[116,0,196,4075,42.7,18.3],[117,0,188,2900,38.6,17],[118,0,199,3775,37.3,20.5],[119,0,189,3350,35.7,17],[120,0,189,3325,41.1,18.6],[121,0,187,3150,36.2,17.2],
+[122,0,198,3500,37.7,19.8],[123,0,176,3450,40.2,17],[124,0,202,3875,41.4,18.5],[125,0,186,3050,35.2,15.9],[126,0,199,4000,40.6,19],[127,0,191,3275,38.8,17.6],[128,0,195,4300,41.5,18.3],[129,0,191,3050,39,17.1],[130,0,210,4000,44.1,18],[131,0,190,3325,38.5,17.9],
+[132,0,197,3500,43.1,19.2],[133,0,193,3500,36.8,18.5],[134,0,199,4475,37.5,18.5],[135,0,187,3425,38.1,17.6],[136,0,190,3900,41.1,17.5],[137,0,191,3175,35.6,17.5],[138,0,200,3975,40.2,20.1],[139,0,185,3400,37,16.5],[140,0,193,4250,39.7,17.9],[141,0,193,3400,40.2,17.1],
+[142,0,187,3475,40.6,17.2],[143,0,188,3050,32.1,15.5],[144,0,190,3725,40.7,17],[145,0,192,3000,37.3,16.8],[146,0,185,3650,39,18.7],[147,0,190,4250,39.2,18.6],[148,0,184,3475,36.6,18.4],[149,0,195,3450,36,17.8],[150,0,193,3750,37.8,18.1],[151,0,187,3700,36,17.1],
+[152,0,201,4000,41.5,18.5],[153,2,211,4500,46.1,13.2],[154,2,230,5700,50,16.3],[155,2,210,4450,48.7,14.1],[156,2,218,5700,50,15.2],[157,2,215,5400,47.6,14.5],[158,2,210,4550,46.5,13.5],[159,2,211,4800,45.4,14.6],[160,2,219,5200,46.7,15.3],[161,2,209,4400,43.3,13.4],
+[162,2,215,5150,46.8,15.4],[163,2,214,4650,40.9,13.7],[164,2,216,5550,49,16.1],[165,2,214,4650,45.5,13.7],[166,2,213,5850,48.4,14.6],[167,2,210,4200,45.8,14.6],[168,2,217,5850,49.3,15.7],[169,2,210,4150,42,13.5],[170,2,221,6300,49.2,15.2],[171,2,209,4800,46.2,14.5],
+[172,2,222,5350,48.7,15.1],[173,2,218,5700,50.2,14.3],[174,2,215,5000,45.1,14.5],[175,2,213,4400,46.5,14.5],[176,2,215,5050,46.3,15.8],[177,2,215,5000,42.9,13.1],[178,2,215,5100,46.1,15.1],[179,2,216,4100,44.5,14.3],[180,2,215,5650,47.8,15],[181,2,210,4600,48.2,14.3],
+[182,2,220,5550,50,15.3],[183,2,222,5250,47.3,15.3],[184,2,209,4700,42.8,14.2],[185,2,207,5050,45.1,14.5],[186,2,230,6050,59.6,17],[187,2,220,5150,49.1,14.8],[188,2,220,5400,48.4,16.3],[189,2,213,4950,42.6,13.7],[190,2,219,5250,44.4,17.3],[191,2,208,4350,44,13.6],
+[192,2,208,5350,48.7,15.7],[193,2,208,3950,42.7,13.7],[194,2,225,5700,49.6,16],[195,2,210,4300,45.3,13.7],[196,2,216,4750,49.6,15],[197,2,222,5550,50.5,15.9],[198,2,217,4900,43.6,13.9],[199,2,210,4200,45.5,13.9],[200,2,225,5400,50.5,15.9],[201,2,213,5100,44.9,13.3],
+[202,2,215,5300,45.2,15.8],[203,2,210,4850,46.6,14.2],[204,2,220,5300,48.5,14.1],[205,2,210,4400,45.1,14.4],[206,2,225,5000,50.1,15],[207,2,217,4900,46.5,14.4],[208,2,220,5050,45,15.4],[209,2,208,4300,43.8,13.9],[210,2,220,5000,45.5,15],[211,2,208,4450,43.2,14.5],
+[212,2,224,5550,50.4,15.3],[213,2,208,4200,45.3,13.8],[214,2,221,5300,46.2,14.9],[215,2,214,4400,45.7,13.9],[216,2,231,5650,54.3,15.7],[217,2,219,4700,45.8,14.2],[218,2,230,5700,49.8,16.8],[219,2,214,4650,46.2,14.4],[220,2,229,5800,49.5,16.2],[221,2,220,4700,43.5,14.2],
+[222,2,223,5550,50.7,15],[223,2,216,4750,47.7,15],[224,2,221,5000,46.4,15.6],[225,2,221,5100,48.2,15.6],[226,2,217,5200,46.5,14.8],[227,2,216,4700,46.4,15],[228,2,230,5800,48.6,16],[229,2,209,4600,47.5,14.2],[230,2,220,6000,51.1,16.3],[231,2,215,4750,45.2,13.8],
+[232,2,223,5950,45.2,16.4],[233,2,212,4625,49.1,14.5],[234,2,221,5450,52.5,15.6],[235,2,212,4725,47.4,14.6],[236,2,224,5350,50,15.9],[237,2,212,4750,44.9,13.8],[238,2,228,5600,50.8,17.3],[239,2,218,4600,43.4,14.4],[240,2,218,5300,51.3,14.2],[241,2,212,4875,47.5,14],
+[242,2,230,5550,52.1,17],[243,2,218,4950,47.5,15],[244,2,228,5400,52.2,17.1],[245,2,212,4750,45.5,14.5],[246,2,224,5650,49.5,16.1],[247,2,214,4850,44.5,14.7],[248,2,226,5200,50.8,15.7],[249,2,216,4925,49.4,15.8],[250,2,222,4875,46.9,14.6],[251,2,203,4625,48.4,14.4],
+[252,2,225,5250,51.1,16.5],[253,2,219,4850,48.5,15],[254,2,228,5600,55.9,17],[255,2,215,4975,47.2,15.5],[256,2,228,5500,49.1,15],[257,2,216,4725,47.3,13.8],[258,2,215,5500,46.8,16.1],[259,2,210,4700,41.7,14.7],[260,2,219,5500,53.4,15.8],[261,2,208,4575,43.3,14],
+[262,2,209,5500,48.1,15.1],[263,2,216,5000,50.5,15.2],[264,2,229,5950,49.8,15.9],[265,2,213,4650,43.5,15.2],[266,2,230,5500,51.5,16.3],[267,2,217,4375,46.2,14.1],[268,2,230,5850,55.1,16],[269,2,217,4875,44.5,15.7],[270,2,222,6000,48.8,16.2],[271,2,214,4925,47.2,13.7],
+[273,2,215,4850,46.8,14.3],[274,2,222,5750,50.4,15.7],[275,2,212,5200,45.2,14.8],[276,2,213,5400,49.9,16.1],[277,1,192,3500,46.5,17.9],[278,1,196,3900,50,19.5],[279,1,193,3650,51.3,19.2],[280,1,188,3525,45.4,18.7],[281,1,197,3725,52.7,19.8],[282,1,198,3950,45.2,17.8],
+[283,1,178,3250,46.1,18.2],[284,1,197,3750,51.3,18.2],[285,1,195,4150,46,18.9],[286,1,198,3700,51.3,19.9],[287,1,193,3800,46.6,17.8],[288,1,194,3775,51.7,20.3],[289,1,185,3700,47,17.3],[290,1,201,4050,52,18.1],[291,1,190,3575,45.9,17.1],[292,1,201,4050,50.5,19.6],
+[293,1,197,3300,50.3,20],[294,1,181,3700,58,17.8],[295,1,190,3450,46.4,18.6],[296,1,195,4400,49.2,18.2],[297,1,181,3600,42.4,17.3],[298,1,191,3400,48.5,17.5],[299,1,187,2900,43.2,16.6],[300,1,193,3800,50.6,19.4],[301,1,195,3300,46.7,17.9],[302,1,197,4150,52,19],
+[303,1,200,3400,50.5,18.4],[304,1,200,3800,49.5,19],[305,1,191,3700,46.4,17.8],[306,1,205,4550,52.8,20],[307,1,187,3200,40.9,16.6],[308,1,201,4300,54.2,20.8],[309,1,187,3350,42.5,16.7],[310,1,203,4100,51,18.8],[311,1,195,3600,49.7,18.6],[312,1,199,3900,47.5,16.8],
+[313,1,195,3850,47.6,18.3],[314,1,210,4800,52,20.7],[315,1,192,2700,46.9,16.6],[316,1,205,4500,53.5,19.9],[317,1,210,3950,49,19.5],[318,1,187,3650,46.2,17.5],[319,1,196,3550,50.9,19.1],[320,1,196,3500,45.5,17],[321,1,196,3675,50.9,17.9],[322,1,201,4450,50.8,18.5],
+[323,1,190,3400,50.1,17.9],[324,1,212,4300,49,19.6],[325,1,187,3250,51.5,18.7],[326,1,198,3675,49.8,17.3],[327,1,199,3325,48.1,16.4],[328,1,201,3950,51.4,19],[329,1,193,3600,45.7,17.3],[330,1,203,4050,50.7,19.7],[331,1,187,3350,42.5,17.3],[332,1,197,3450,52.2,18.8],
+[333,1,191,3250,45.2,16.6],[334,1,203,4050,49.3,19.9],[335,1,202,3800,50.2,18.8],[336,1,194,3525,45.6,19.4],[337,1,206,3950,51.9,19.5],[338,1,189,3650,46.8,16.5],[339,1,195,3650,45.7,17],[340,1,207,4000,55.8,19.8],[341,1,202,3400,43.5,18.1],[342,1,193,3775,49.6,18.2],
+[343,1,210,4100,50.8,19],[344,1,198,3775,50.2,18.7]
+]
+</script>
+<script>
+  "use strict";
+
+  // Public Palmer Penguins data: [source row, species index, flipper mm, mass g, bill length mm, bill depth mm].
+  const byId = id => document.getElementById(id);
+  const penguins = JSON.parse(byId("penguin-data").textContent);
+  const speciesNames = ["アデリー", "ヒゲ", "ジェンツー"];
+  const colors = ["#b95518", "#764c85", "#19755e"];
+  const canvas = byId("scatter");
+  const ctx = canvas.getContext("2d");
+  const speciesFilter = byId("species");
+  const showMeans = byId("means");
+  const legendItems = [...byId("legend").children];
+  const number = (value, digits = 0) => new Intl.NumberFormat("ja-JP", {
+    minimumFractionDigits: digits, maximumFractionDigits: digits
+  }).format(value);
+
+  let unit = "g";
+  let divisor = 1;
+  let visible = penguins;
+  let stats;
+  let selectedIndex = -1;
+  let points = [];
+
+  function summarize(rows) {
+    let xTotal = 0;
+    let yTotal = 0;
+    for (const [, , length, mass] of rows) {
+      xTotal += length;
+      yTotal += mass;
+    }
+    const meanX = xTotal / rows.length;
+    const meanY = yTotal / rows.length;
+    let xSquared = 0;
+    let ySquared = 0;
+    let products = 0;
+    for (const [, , length, mass] of rows) {
+      const dx = length - meanX;
+      const dy = mass - meanY;
+      xSquared += dx * dx;
+      ySquared += dy * dy;
+      products += dx * dy;
+    }
+    return { meanX, meanY, covariance: products / (rows.length - 1),
+      correlation: products / Math.sqrt(xSquared * ySquared) };
+  }
+
+  function draw() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (!width || !height) return;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.scale(dpr, dpr);
+    const narrow = width < 420;
+    const left = narrow ? 62 : 78;
+    const right = width - 14;
+    const top = 14;
+    const bottom = height - 49;
+    const x = value => left + (value - 165) / (235 - 165) * (right - left);
+    const y = value => bottom - (value - 2500) / (6500 - 2500) * (bottom - top);
+
+    ctx.lineWidth = 1;
+    ctx.font = (narrow ? 11 : 13) + "px system-ui, sans-serif";
+    ctx.fillStyle = "#354a48";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (let mass = 2500; mass <= 6500; mass += narrow ? 1000 : 500) {
+      ctx.strokeStyle = "#d4dad1";
+      ctx.beginPath();
+      ctx.moveTo(left, y(mass));
+      ctx.lineTo(right, y(mass));
+      ctx.stroke();
+      ctx.fillText(number(mass / divisor, unit === "g" ? 0 : 1), left - 8, y(mass));
+    }
+    ctx.strokeStyle = "#223839";
+    ctx.beginPath();
+    ctx.moveTo(left, top);
+    ctx.lineTo(left, bottom);
+    ctx.lineTo(right, bottom);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    for (let length = 170; length <= 230; length += narrow ? 20 : 10) {
+      ctx.beginPath();
+      ctx.moveTo(x(length), bottom);
+      ctx.lineTo(x(length), bottom + 5);
+      ctx.stroke();
+      ctx.fillText(number(length), x(length), bottom + 15);
+    }
+    ctx.font = "600 13px system-ui, sans-serif";
+    ctx.fillText("翼の長さ（mm）", (left + right) / 2, height - 10);
+    ctx.save();
+    ctx.translate(13, (top + bottom) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("体重（" + unit + "）", 0, 0);
+    ctx.restore();
+
+    const meanX = x(stats.meanX);
+    const meanY = y(stats.meanY);
+    if (showMeans.checked) {
+      ctx.strokeStyle = "#63746d";
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(meanX, top);
+      ctx.lineTo(meanX, bottom);
+      ctx.moveTo(left, meanY);
+      ctx.lineTo(right, meanY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    points = visible.map(([, species, length, mass]) => [x(length), y(mass), species]);
+    ctx.globalAlpha = 0.73;
+    for (const [px, py, species] of points) {
+      ctx.fillStyle = colors[species];
+      ctx.beginPath();
+      if (species === 0) {
+        ctx.arc(px, py, 3.5, 0, 2 * Math.PI);
+      } else if (species === 1) {
+        ctx.rect(px - 3.3, py - 3.3, 6.6, 6.6);
+      } else {
+        ctx.moveTo(px, py - 4.6);
+        ctx.lineTo(px + 4.1, py + 3.5);
+        ctx.lineTo(px - 4.1, py + 3.5);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (selectedIndex >= 0) {
+      const [px, py] = points[selectedIndex];
+      if (showMeans.checked) {
+        ctx.strokeStyle = "#174d49";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(meanX, meanY);
+        ctx.lineTo(px, meanY);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, 2 * Math.PI);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#172e30";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(px, py, 9.5, 0, 2 * Math.PI);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fcfbf8";
+      ctx.stroke();
+    }
+  }
+
+  function updatePointDetail() {
+    byId("point-detail").hidden = selectedIndex < 0;
+    if (selectedIndex < 0) return;
+    const [id, species, length, mass] = visible[selectedIndex];
+    const dx = length - stats.meanX;
+    const dy = (mass - stats.meanY) / divisor;
+    const digits = unit === "g" ? 1 : 3;
+    byId("point-values").textContent =
+      speciesNames[species] + "（原データ " + id + " 行目） ／ 翼 " + number(length) +
+      " mm ／ 体重 " + number(mass / divisor, unit === "g" ? 0 : 3) + " " + unit;
+    byId("point-product").textContent =
+      "偏差の積 ≈ (" + number(dx, 2) + " mm) × (" + number(dy, digits) + " " + unit +
+      ") ≈ " + number(dx * dy, digits + 1) + " mm·" + unit;
+  }
+
+  function update() {
+    unit = document.querySelector('input[name="unit"]:checked').value;
+    divisor = unit === "g" ? 1 : 1000;
+    visible = speciesFilter.value === "all" ? penguins :
+      penguins.filter(([, species]) => species === Number(speciesFilter.value));
+    stats = summarize(visible);
+    byId("count").textContent = number(visible.length);
+    byId("cov").textContent = number(stats.covariance / divisor, unit === "g" ? 1 : 4);
+    byId("cov-unit").textContent = "mm·" + unit;
+    byId("corr").textContent = number(stats.correlation, 3);
+    for (const [index, item] of legendItems.entries()) {
+      item.hidden = speciesFilter.value !== "all" && Number(speciesFilter.value) !== index;
+    }
+    updatePointDetail();
+    draw();
+    updateMatrix();
+  }
+
+  const unitControls = [...document.querySelectorAll('input[name="unit"], input[name="matrix-unit"]')];
+  for (const input of unitControls) {
+    input.addEventListener("change", () => {
+      for (const control of unitControls) control.checked = control.value === input.value;
+      update();
+    });
+  }
+  showMeans.addEventListener("change", draw);
+  speciesFilter.addEventListener("change", () => { selectedIndex = -1; update(); });
+  canvas.addEventListener("click", event => {
+    const box = canvas.getBoundingClientRect();
+    const clickX = event.clientX - box.left;
+    const clickY = event.clientY - box.top;
+    let bestDistance = 12 ** 2;
+    selectedIndex = -1;
+    for (const [index, [x, y]] of points.entries()) {
+      const distance = (x - clickX) ** 2 + (y - clickY) ** 2;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        selectedIndex = index;
+      }
+    }
+    updatePointDetail();
+    draw();
+  });
+  canvas.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Escape"].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === "Escape") {
+      selectedIndex = -1;
+    } else if (selectedIndex < 0) {
+      selectedIndex = 0;
+    } else {
+      const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
+      selectedIndex = (selectedIndex + step + visible.length) % visible.length;
+    }
+    updatePointDetail();
+    draw();
+  });
+  const demoChart = byId("demo-chart");
+  const demoPatterns = {
+    positive: [1, 2, 4, 5],
+    negative: [5, 4, 2, 1],
+    cancel: [4, 1, 5, 2]
+  };
+  const demoX = [1, 2, 4, 5];
+  const demoLabels = ["A", "B", "C", "D"];
+  let demoIndex = 0;
+  let demoPoints = [];
+
+  function axis(min, max, step, label, format = value => number(value)) {
+    return { min, max, step, label, format };
+  }
+
+  function drawAxes(target, horizontal, vertical) {
+    const width = target.clientWidth;
+    const height = target.clientHeight;
+    if (width < 100 || height < 100) return null;
+    const pixelRatio = window.devicePixelRatio || 1;
+    target.width = Math.round(width * pixelRatio);
+    target.height = Math.round(height * pixelRatio);
+    const context = target.getContext("2d");
+    context.scale(pixelRatio, pixelRatio);
+    const left = width < 400 ? 63 : 70;
+    const right = width - 16;
+    const top = 17;
+    const bottom = height - 41;
+    const x = value => left + (value - horizontal.min) / (horizontal.max - horizontal.min) * (right - left);
+    const y = value => bottom - (value - vertical.min) / (vertical.max - vertical.min) * (bottom - top);
+
+    context.font = "12px system-ui, sans-serif";
+    context.fillStyle = "#354a48";
+    context.textBaseline = "middle";
+    context.textAlign = "right";
+    for (let i = 0, count = Math.round((vertical.max - vertical.min) / vertical.step); i <= count; i++) {
+      const tick = vertical.min + i * vertical.step;
+      context.strokeStyle = "#d4dad1";
+      context.beginPath();
+      context.moveTo(left, y(tick));
+      context.lineTo(right, y(tick));
+      context.stroke();
+      context.fillText(vertical.format(tick), left - 7, y(tick));
+    }
+    context.strokeStyle = "#354a48";
+    context.beginPath();
+    context.moveTo(left, top);
+    context.lineTo(left, bottom);
+    context.lineTo(right, bottom);
+    context.stroke();
+    context.textAlign = "center";
+    for (let i = 0, count = Math.round((horizontal.max - horizontal.min) / horizontal.step); i <= count; i++) {
+      const tick = horizontal.min + i * horizontal.step;
+      context.fillText(horizontal.format(tick), x(tick), bottom + 12);
+    }
+    context.font = "600 12px system-ui, sans-serif";
+    context.fillText(horizontal.label, (left + right) / 2, height - 9);
+    context.save();
+    context.translate(13, (top + bottom) / 2);
+    context.rotate(-Math.PI / 2);
+    context.fillText(vertical.label, 0, 0);
+    context.restore();
+    return { context, x, y, left, right, top, bottom };
+  }
+
+  function drawMeanLines({ context, x, y, left, right, top, bottom }, meanX, meanY) {
+    context.save();
+    context.strokeStyle = "#63746d";
+    context.setLineDash([5, 4]);
+    context.beginPath();
+    context.moveTo(x(meanX), top);
+    context.lineTo(x(meanX), bottom);
+    context.moveTo(left, y(meanY));
+    context.lineTo(right, y(meanY));
+    context.stroke();
+    context.restore();
+  }
+
+  function getDemoY() {
+    const pattern = document.querySelector('input[name="pattern"]:checked').value;
+    return demoPatterns[pattern];
+  }
+
+  function drawDemo() {
+    const plot = drawAxes(demoChart, axis(0, 6, 1, "横の値 x"), axis(0, 6, 1, "縦の値 y"));
+    if (!plot) return;
+    const { context, x, y } = plot;
+    const demoY = getDemoY();
+    const xSelected = demoX[demoIndex];
+    const ySelected = demoY[demoIndex];
+    const sign = (xSelected - 3) * (ySelected - 3) > 0;
+    const rectLeft = Math.min(x(3), x(xSelected));
+    const rectTop = Math.min(y(3), y(ySelected));
+    const rectWidth = Math.abs(x(xSelected) - x(3));
+    const rectHeight = Math.abs(y(ySelected) - y(3));
+    context.fillStyle = sign ? "#cae2d6" : "#f0cfc3";
+    context.fillRect(rectLeft, rectTop, rectWidth, rectHeight);
+    context.strokeStyle = sign ? "#19755e" : "#983d2a";
+    context.strokeRect(rectLeft, rectTop, rectWidth, rectHeight);
+    drawMeanLines(plot, 3, 3);
+    context.fillStyle = sign ? "#174d49" : "#983d2a";
+    context.font = "700 19px system-ui, sans-serif";
+    context.fillText(sign ? "+" : "−", rectLeft + rectWidth / 2, rectTop + rectHeight / 2);
+    demoPoints = demoX.map((value, index) => [x(value), y(demoY[index])]);
+    for (const [index, [px, py]] of demoPoints.entries()) {
+      context.fillStyle = index === demoIndex ? "#174d49" : "#506764";
+      context.beginPath();
+      context.arc(px, py, index === demoIndex ? 5.5 : 4, 0, 2 * Math.PI);
+      context.fill();
+      context.font = "700 12px system-ui, sans-serif";
+      context.fillText(demoLabels[index], px + 12, py - 8);
+    }
+  }
+
+  const demoBody = byId("demo-values");
+  for (const [index, label] of demoLabels.entries()) {
+    const row = demoBody.insertRow();
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-label", "点 " + label);
+    button.addEventListener("click", () => { demoIndex = index; updateDemo(); });
+    heading.append(button);
+    row.append(heading);
+    for (let i = 0; i < 3; i++) row.insertCell();
+  }
+
+  function signed(value) {
+    return value > 0 ? "+" + value : value < 0 ? "−" + Math.abs(value) : "0";
+  }
+
+  function updateDemo() {
+    const demoY = getDemoY();
+    let total = 0;
+    for (const [index, row] of [...demoBody.rows].entries()) {
+      const dx = demoX[index] - 3;
+      const dy = demoY[index] - 3;
+      const product = dx * dy;
+      row.cells[0].firstElementChild.setAttribute("aria-pressed", index === demoIndex);
+      row.cells[1].textContent = signed(dx);
+      row.cells[2].textContent = signed(dy);
+      row.cells[3].textContent = signed(product);
+      row.cells[3].className = product > 0 ? "positive" : "negative";
+      total += product;
+    }
+    const rounded = total % 3 !== 0;
+    byId("demo-sum").textContent = "積の合計 " + signed(total) + " ／ 標本共分散 " +
+      signed(total) + " ÷ 3" + (rounded ? " ≈ " : " = ") + number(total / 3, rounded ? 2 : 0);
+    drawDemo();
+  }
+
+  document.querySelectorAll('input[name="pattern"]').forEach(input => input.addEventListener("change", updateDemo));
+  demoChart.addEventListener("click", event => {
+    const box = demoChart.getBoundingClientRect();
+    const index = demoPoints.findIndex(([x, y]) => Math.hypot(x - (event.clientX - box.left), y - (event.clientY - box.top)) <= 14);
+    if (index < 0) return;
+    demoIndex = index;
+    updateDemo();
+  });
+
+  const matrixChart = byId("matrix-chart");
+  const matrixHead = byId("matrix-head").insertRow();
+  const blank = document.createElement("th");
+  matrixHead.append(blank);
+  const matrixBody = byId("matrix-body");
+  const matrixNames = ["翼長", "体重", "くちばし長", "くちばし深さ", "くちばし深さ比"];
+  let matrixUnits = [];
+  let matrixAxes = [];
+  let matrixSamples = [];
+  let matrixMeans = [];
+  let matrixValues = [];
+  let matrixRow = 0;
+  let matrixCol = 1;
+
+  function addHeader(row, text, scope) {
+    const heading = document.createElement("th");
+    heading.scope = scope;
+    heading.textContent = text;
+    row.append(heading);
+    return heading;
+  }
+
+  const columnHeaders = matrixNames.map(name => addHeader(matrixHead, name, "col"));
+  const rowHeaders = [];
+  const cellButtons = matrixNames.map((name, rowIndex) => {
+    const row = matrixBody.insertRow();
+    rowHeaders.push(addHeader(row, name, "row"));
+    return matrixNames.map((_, columnIndex) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.diagonal = rowIndex === columnIndex;
+      button.addEventListener("click", () => {
+        matrixRow = rowIndex;
+        matrixCol = columnIndex;
+        updateMatrixSelection();
+      });
+      row.insertCell().append(button);
+      return button;
+    });
+  });
+
+  function matrixDigits(value) {
+    const magnitude = Math.abs(value);
+    if (magnitude >= 100000) return 0;
+    if (magnitude >= 1000) return 1;
+    if (magnitude >= 10) return 2;
+    return 4;
+  }
+
+  function updateMatrix() {
+    matrixUnits = ["mm", unit, "mm", "mm", "%"];
+    matrixAxes = [
+      axis(165, 235, 10, "翼長（mm）"),
+      axis(2500 / divisor, 6500 / divisor, 1000 / divisor, "体重（" + unit + "）",
+        value => number(value, unit === "g" ? 0 : 1)),
+      axis(30, 60, 5, "くちばし長（mm）"),
+      axis(12, 22, 2, "くちばし深さ（mm）"),
+      axis(25, 65, 10, "くちばし深さ比（%）")
+    ];
+    matrixSamples = visible.map(([, species, wing, mass, billLength, billDepth]) => ({
+      species, values: [wing, mass / divisor, billLength, billDepth, 100 * billDepth / billLength]
+    }));
+    matrixMeans = matrixNames.map((_, index) =>
+      matrixSamples.reduce((sum, sample) => sum + sample.values[index], 0) / matrixSamples.length);
+    const columnDeviations = matrixSamples.map(({ values }) =>
+      matrixMeans.map((mean, column) => values[column] - mean));
+    matrixValues = matrixNames.map((_, i) => matrixNames.map((__, j) => (
+      columnDeviations.reduce((sum, row) => sum + row[i] * row[j], 0) / (matrixSamples.length - 1)
+    )));
+    for (const [i, name] of matrixNames.entries()) {
+      rowHeaders[i].textContent = name + "（" + matrixUnits[i] + "）";
+      columnHeaders[i].textContent = name;
+      for (const [j, button] of cellButtons[i].entries()) {
+        const value = matrixValues[i][j];
+        button.dataset.value = String(value);
+        button.textContent = number(value, matrixDigits(value));
+        button.setAttribute("aria-label", name + "と" + matrixNames[j] + "の" +
+          (i === j ? "分散 " : "共分散 ") + button.textContent);
+      }
+    }
+    byId("matrix-meta").textContent = speciesFilter.selectedOptions[0].textContent + "・" +
+      number(matrixSamples.length) + "羽 ／ 体重の単位 " + unit;
+    updateMatrixSelection();
+  }
+
+  function updateMatrixSelection() {
+    for (const [i, row] of cellButtons.entries()) {
+      for (const [j, button] of row.entries()) {
+        button.setAttribute("aria-pressed", i === matrixRow && j === matrixCol);
+      }
+    }
+    const diagonal = matrixRow === matrixCol;
+    const value = matrixValues[matrixRow][matrixCol];
+    const names = [matrixNames[matrixRow], matrixNames[matrixCol]];
+    const xUnit = matrixUnits[matrixRow];
+    const yUnit = matrixUnits[matrixCol];
+    const measurementUnit = diagonal ? xUnit + "²" : xUnit + "·" + yUnit;
+    byId("matrix-pair").textContent = diagonal ? names[0] + "の分散" : names.join("と") + "の共分散";
+    byId("matrix-value").textContent = number(value, matrixDigits(value)) + " " + measurementUnit;
+    byId("matrix-caption").textContent = diagonal ?
+      "１つの変数の散らばりです。平均との差を２乗して足し、n − 1 で割ります。" :
+      "表示中の種について、横軸と縦軸の平均との差の積を足し、n − 1 で割ります。";
+    matrixChart.setAttribute("aria-label", diagonal ? names[0] + "のヒストグラム" : names.join("と") + "の散布図");
+    drawMatrix();
+  }
+
+  function drawMatrix() {
+    const horizontal = matrixAxes[matrixRow];
+    if (matrixRow === matrixCol) {
+      const binCount = 10;
+      const binWidth = (horizontal.max - horizontal.min) / binCount;
+      const bins = Array(binCount).fill(0);
+      for (const { values } of matrixSamples) {
+        const bin = Math.floor((values[matrixRow] - horizontal.min) / binWidth);
+        bins[Math.max(0, Math.min(binCount - 1, bin))]++;
+      }
+      const step = Math.ceil(Math.max(...bins) / 4);
+      const plot = drawAxes(matrixChart, horizontal, axis(0, step * 4, step, "個体数"));
+      if (!plot) return;
+      const { context, x, y, top, bottom } = plot;
+      context.fillStyle = "#4c8b76";
+      for (const [index, count] of bins.entries()) {
+        const start = horizontal.min + index * binWidth;
+        context.fillRect(x(start) + 1, y(count), x(start + binWidth) - x(start) - 2, bottom - y(count));
+      }
+      context.strokeStyle = "#172e30";
+      context.setLineDash([5, 4]);
+      context.beginPath();
+      context.moveTo(x(matrixMeans[matrixRow]), top);
+      context.lineTo(x(matrixMeans[matrixRow]), bottom);
+      context.stroke();
+      context.setLineDash([]);
+    } else {
+      const plot = drawAxes(matrixChart, horizontal, matrixAxes[matrixCol]);
+      if (!plot) return;
+      const { context, x, y } = plot;
+      drawMeanLines(plot, matrixMeans[matrixRow], matrixMeans[matrixCol]);
+      context.globalAlpha = 0.66;
+      for (const { species, values } of matrixSamples) {
+        context.fillStyle = colors[species];
+        context.beginPath();
+        context.arc(x(values[matrixRow]), y(values[matrixCol]), 2.7, 0, 2 * Math.PI);
+        context.fill();
+      }
+      context.globalAlpha = 1;
+    }
+  }
+
+  new ResizeObserver(draw).observe(canvas);
+  new ResizeObserver(drawDemo).observe(demoChart);
+  updateDemo();
+  update();
+  new ResizeObserver(drawMatrix).observe(matrixChart);
+</script>
+</body>
+</html>
