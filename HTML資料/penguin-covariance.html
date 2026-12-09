@@ -197,7 +197,7 @@
       <div class="lesson-panel">
         <p id="demo-note">右上・左下は積が<strong class="positive">正</strong>、左上・右下は積が<strong class="negative">負</strong>です。A〜Dを選んで面積を比べてみましょう。</p>
         <table class="sign-table" aria-label="説明用４点の偏差とその積">
-          <thead><tr><th scope="col">点</th><th scope="col">横の偏差</th><th scope="col">縦の偏差</th><th scope="col">偏差の積</th></tr></thead>
+          <thead><tr><th scope="col">点</th><th scope="col">xの偏差</th><th scope="col">yの偏差</th><th scope="col">偏差の積</th></tr></thead>
           <tbody id="demo-values"></tbody>
         </table>
         <p class="demo-sum" id="demo-sum" aria-live="polite"></p>
@@ -676,7 +676,7 @@
   }
 
   function drawDemo() {
-    const plot = drawAxes(demoChart, axis(0, 6, 1, "横の値 x"), axis(0, 6, 1, "縦の値 y"));
+    const plot = drawAxes(demoChart, axis(0, 6, 1, "xの値"), axis(0, 6, 1, "yの値"));
     if (!plot) return;
     const { context, x, y } = plot;
     const demoY = getDemoY();
