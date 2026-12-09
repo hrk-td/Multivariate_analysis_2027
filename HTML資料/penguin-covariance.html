@@ -56,6 +56,9 @@
   .positive { color: #174d49; }
   .negative { color: #983d2a; }
   .matrix-section { margin-top: 20px; }
+  .matrix-tabs { display: flex; gap: 5px; border-bottom: 1px solid var(--border); margin: 4px 0 12px; }
+  .matrix-tabs button { flex: 0 1 10rem; min-height: 44px; padding: 6px 10px; cursor: pointer; background: var(--surface); border: 1px solid var(--border); border-bottom: 0; border-radius: 7px 7px 0 0; }
+  .matrix-tabs button[aria-selected="true"] { background: var(--teal); border-color: var(--teal); color: white; font-weight: 700; }
   .matrix-meta { font-size: .91rem; color: var(--muted); margin-bottom: 9px; }
   .matrix-scroll { overflow-x: auto; }
   .matrix { table-layout: fixed; min-width: 475px; }
@@ -168,11 +171,11 @@
 <main>
   <header>
     <h1>ペンギンで学ぶ <span>共分散と相関</span></h1>
-    <p>平均との差の積を図で確かめ、ペンギンの５つの変数から共分散行列を作ります。</p>
+    <p>平均との差の積を図で確かめ、ペンギンの５つの変数で共分散行列と相関行列を比べます。</p>
     <nav aria-label="教材内の移動">
       <a href="#intuition-title">平均との差の積</a>
       <a href="#explore-title">ペンギンの実データ</a>
-      <a href="#matrix-title">共分散行列</a>
+      <a href="#matrix-title">共分散行列と相関行列</a>
     </nav>
   </header>
 
@@ -277,8 +280,8 @@
   </section>
 
   <section class="mechanism matrix-section" aria-labelledby="matrix-title">
-    <h2 id="matrix-title">５変数の共分散行列</h2>
-    <p class="section-lead">翼長・体重・くちばし長・くちばし深さ・くちばし深さ比の組み合わせごとに共分散を計算します。深さ比（%）は、くちばし深さをくちばし長で割り、100倍した値です。</p>
+    <h2 id="matrix-title">５変数の共分散行列と相関行列</h2>
+    <p class="section-lead">翼長・体重・くちばし長・くちばし深さ・くちばし深さ比の組み合わせを比べます。深さ比（%）は、くちばし深さをくちばし長で割り、100倍した値です。</p>
     <div class="control demo-controls">
       <span id="matrix-unit-label">体重の単位</span>
       <div class="segments" role="radiogroup" aria-labelledby="matrix-unit-label">
@@ -286,27 +289,35 @@
         <label><input type="radio" name="matrix-unit" value="kg" aria-label="キログラム"><span>kg</span></label>
       </div>
     </div>
-    <div class="matrix-grid">
-      <div class="lesson-panel">
-        <p id="matrix-meta" class="matrix-meta"></p>
-        <p class="lesson-note matrix-scroll-hint">表は左右にスクロールできます。</p>
-        <div class="matrix-scroll" tabindex="0" role="region" aria-label="共分散行列の表">
-          <table class="matrix" aria-label="ペンギンの５変数の標本共分散行列">
-            <thead id="matrix-head"></thead>
-            <tbody id="matrix-body"></tbody>
-          </table>
+    <div class="matrix-tabs" role="tablist" aria-label="表示する行列">
+      <button type="button" id="covariance-tab" role="tab" aria-selected="true" aria-controls="covariance-panel">共分散行列</button>
+      <button type="button" id="correlation-tab" role="tab" aria-selected="false" aria-controls="correlation-panel" tabindex="-1">相関行列</button>
+    </div>
+    <div id="covariance-panel" role="tabpanel" aria-labelledby="covariance-tab">
+      <div class="matrix-grid" id="matrix-grid">
+        <div class="lesson-panel">
+          <p id="matrix-meta" class="matrix-meta"></p>
+          <p class="lesson-note matrix-scroll-hint">表は左右にスクロールできます。</p>
+          <div class="matrix-scroll" id="matrix-scroll" tabindex="0" role="region" aria-label="共分散行列の表">
+            <table class="matrix" id="matrix-table" aria-label="ペンギンの５変数の標本共分散行列">
+              <thead id="matrix-head"></thead>
+              <tbody id="matrix-body"></tbody>
+            </table>
+          </div>
+          <p id="covariance-note" class="lesson-note">セルを選ぶと対応する変数の図が表示されます。<strong>対角</strong>は同じ変数を２回使うので分散です。<strong>対角以外</strong>は２変数の共分散です。掛ける順番を入れ替えても値は同じなので、行列は対称になります。</p>
+          <p id="correlation-note" class="lesson-note" hidden>共分散を２変数の標準偏差の積で割ると、各セルの相関係数が得られます。<strong>対角はすべて１</strong>です。相関係数に単位はなく、体重を g から kg に切り替えても値は同じです。</p>
         </div>
-        <p class="lesson-note">セルを選んで、対応する変数の図を見てみましょう。<strong>対角</strong>は同じ変数を２回使うので分散です。<strong>対角以外</strong>は２変数の共分散です。掛ける順番を入れ替えても値は同じなので、行列は対称になります。</p>
-      </div>
-      <div class="lesson-panel">
-        <div aria-live="polite">
-          <h3 id="matrix-pair"></h3>
-          <p class="matrix-value"><output id="matrix-value"></output></p>
+        <div class="lesson-panel">
+          <div aria-live="polite">
+            <h3 id="matrix-pair"></h3>
+            <p class="matrix-value"><output id="matrix-value"></output></p>
+          </div>
+          <canvas class="matrix-chart" id="matrix-chart" aria-describedby="matrix-caption"></canvas>
+          <p id="matrix-caption" class="lesson-note"></p>
         </div>
-        <canvas class="matrix-chart" id="matrix-chart" aria-describedby="matrix-pair"></canvas>
-        <p id="matrix-caption" class="lesson-note"></p>
       </div>
     </div>
+    <div id="correlation-panel" role="tabpanel" aria-labelledby="correlation-tab" hidden></div>
   </section>
 
   <footer>
@@ -743,6 +754,10 @@
     updateDemo();
   });
 
+  const matrixTabs = [byId("covariance-tab"), byId("correlation-tab")];
+  const matrixPanels = [byId("covariance-panel"), byId("correlation-panel")];
+  const matrixScroll = byId("matrix-scroll");
+  const matrixGrid = byId("matrix-grid");
   const matrixChart = byId("matrix-chart");
   const matrixHead = byId("matrix-head").insertRow();
   const blank = document.createElement("th");
@@ -753,7 +768,9 @@
   let matrixAxes = [];
   let matrixSamples = [];
   let matrixMeans = [];
-  let matrixValues = [];
+  let covariances = [];
+  let correlations = [];
+  let correlationMode = false;
   let matrixRow = 0;
   let matrixCol = 1;
 
@@ -784,7 +801,33 @@
     });
   });
 
+  function activateMatrixTab(index) {
+    const scrollLeft = matrixScroll.scrollLeft;
+    correlationMode = index === 1;
+    matrixPanels[index].append(matrixGrid);
+    for (const [tabIndex, tab] of matrixTabs.entries()) {
+      const selected = index === tabIndex;
+      tab.setAttribute("aria-selected", selected);
+      tab.tabIndex = selected ? 0 : -1;
+      matrixPanels[tabIndex].hidden = !selected;
+    }
+    renderMatrix();
+    matrixScroll.scrollLeft = scrollLeft;
+  }
+
+  for (const [index, tab] of matrixTabs.entries()) {
+    tab.addEventListener("click", () => activateMatrixTab(index));
+    tab.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+      matrixTabs[next].focus();
+      activateMatrixTab(next);
+    });
+  }
+
   function matrixDigits(value) {
+    if (correlationMode) return 3;
     const magnitude = Math.abs(value);
     if (magnitude >= 100000) return 0;
     if (magnitude >= 1000) return 1;
@@ -809,9 +852,24 @@
       matrixSamples.reduce((sum, sample) => sum + sample.values[index], 0) / matrixSamples.length);
     const columnDeviations = matrixSamples.map(({ values }) =>
       matrixMeans.map((mean, column) => values[column] - mean));
-    matrixValues = matrixNames.map((_, i) => matrixNames.map((__, j) => (
+    covariances = matrixNames.map((_, i) => matrixNames.map((__, j) => (
       columnDeviations.reduce((sum, row) => sum + row[i] * row[j], 0) / (matrixSamples.length - 1)
     )));
+    correlations = covariances.map((row, i) => row.map((covariance, j) => (
+      covariance / Math.sqrt(covariances[i][i] * covariances[j][j])
+    )));
+    renderMatrix();
+  }
+
+  function matrixCellLabel(i, j) {
+    const rowName = matrixNames[i];
+    if (!correlationMode && i === j) return rowName + "の分散";
+    const statistic = correlationMode ? "相関係数" : "共分散";
+    return rowName + "と" + matrixNames[j] + "の" + statistic;
+  }
+
+  function renderMatrix() {
+    const matrixValues = correlationMode ? correlations : covariances;
     for (const [i, name] of matrixNames.entries()) {
       rowHeaders[i].textContent = name + "（" + matrixUnits[i] + "）";
       columnHeaders[i].textContent = name;
@@ -819,10 +877,14 @@
         const value = matrixValues[i][j];
         button.dataset.value = String(value);
         button.textContent = number(value, matrixDigits(value));
-        button.setAttribute("aria-label", name + "と" + matrixNames[j] + "の" +
-          (i === j ? "分散 " : "共分散 ") + button.textContent);
+        button.setAttribute("aria-label", matrixCellLabel(i, j) + " " + button.textContent);
       }
     }
+    const label = correlationMode ? "相関行列" : "標本共分散行列";
+    byId("matrix-table").setAttribute("aria-label", "ペンギンの５変数の" + label);
+    matrixScroll.setAttribute("aria-label", label + "の表");
+    byId("covariance-note").hidden = correlationMode;
+    byId("correlation-note").hidden = !correlationMode;
     byId("matrix-meta").textContent = speciesFilter.selectedOptions[0].textContent + "・" +
       number(matrixSamples.length) + "羽 ／ 体重の単位 " + unit;
     updateMatrixSelection();
@@ -835,16 +897,24 @@
       }
     }
     const diagonal = matrixRow === matrixCol;
+    const matrixValues = correlationMode ? correlations : covariances;
     const value = matrixValues[matrixRow][matrixCol];
     const names = [matrixNames[matrixRow], matrixNames[matrixCol]];
     const xUnit = matrixUnits[matrixRow];
     const yUnit = matrixUnits[matrixCol];
     const measurementUnit = diagonal ? xUnit + "²" : xUnit + "·" + yUnit;
-    byId("matrix-pair").textContent = diagonal ? names[0] + "の分散" : names.join("と") + "の共分散";
-    byId("matrix-value").textContent = number(value, matrixDigits(value)) + " " + measurementUnit;
-    byId("matrix-caption").textContent = diagonal ?
-      "１つの変数の散らばりです。平均との差を２乗して足し、n − 1 で割ります。" :
-      "表示中の種について、横軸と縦軸の平均との差の積を足し、n − 1 で割ります。";
+    byId("matrix-pair").textContent = matrixCellLabel(matrixRow, matrixCol);
+    byId("matrix-value").textContent = number(value, matrixDigits(value)) +
+      (correlationMode ? "" : " " + measurementUnit);
+    if (correlationMode) {
+      byId("matrix-caption").textContent = diagonal ?
+        "同じ変数の相関係数は１です。図はその変数の分布を示します。" :
+        "横軸と縦軸の相関係数です。符号は関係の向き、絶対値は直線的な関係の強さを示します。";
+    } else {
+      byId("matrix-caption").textContent = diagonal ?
+        "１つの変数の散らばりです。平均との差を２乗して足し、n − 1 で割ります。" :
+        "表示中の種について、横軸と縦軸の平均との差の積を足し、n − 1 で割ります。";
+    }
     matrixChart.setAttribute("aria-label", diagonal ? names[0] + "のヒストグラム" : names.join("と") + "の散布図");
     drawMatrix();
   }
